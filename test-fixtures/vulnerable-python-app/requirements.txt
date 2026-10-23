@@ -1,0 +1,13 @@
+# Vulnerable Python app test fixture
+# Pinned vulnerable versions for deterministic testing
+# DO NOT USE IN PRODUCTION
+
+# Known vulnerable to CVE-2023-32681 (Requests: SSRF via Proxy-Authorization redirect)
+requests==2.28.1
+
+# Known vulnerable to CVE-2022-42969 (py: ReDoS)
+py==1.11.0
+
+# Known vulnerable to CVE-2024-45230 (Django: potential DoS)
+# Using an old Django version with known advisories
+Django==3.2.0
