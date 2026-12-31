@@ -235,3 +235,11 @@ class ScanEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     scan: Mapped[Scan] = relationship("Scan", back_populates="events")
+
+
+
+class ReviewSnapshot(Base):
+    """Validated manifest contents that survive workspace cleanup."""
+    __tablename__ = "review_snapshots"
+    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id"), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)

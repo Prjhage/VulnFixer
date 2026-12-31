@@ -1,9 +1,4 @@
-"""Sandbox service — runs commands in isolated local subprocesses.
-
-NOTE: Docker integration is deferred. This uses local subprocess execution
-with strict timeout, path validation, and command allowlisting.
-Secrets are redacted from logs. All subprocess errors are surfaced clearly.
-"""
+"""Run package managers and tests in disposable offline containers."""
 from __future__ import annotations
 
 import asyncio
@@ -30,7 +25,7 @@ ALLOWED_COMMANDS = {
     "npm", "npx", "node",
     "yarn", "pnpm",
     "pytest", "python3",
-    "git", "diff",
+    "git", "diff", "sh",
 }
 
 # Patterns that indicate secret values in env / args
@@ -95,13 +90,24 @@ async def run_command_in_workspace(
     if not os.path.isdir(ws_real):
         raise ValueError(f"Workspace path does not exist: {workspace_path}")
 
-    # Build a clean environment — strip host secrets
-    env = {k: v for k, v in os.environ.items() if k not in (
-        "GITHUB_TOKEN", "LLM_API_KEY", "DATABASE_URL", "SECRET_KEY",
-        "SSH_AUTH_SOCK", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-    )}
+    image = os.getenv("VULNFIXER_RUNNER_IMAGE")
+    if not image or image.startswith("-"):
+        raise RuntimeError("Set VULNFIXER_RUNNER_IMAGE to a trusted offline runner image")
     if env_extra:
-        env.update(env_extra)
+        raise ValueError("Host environment overrides are not supported")
+    name = "vf-" + uuid.uuid4().hex
+    # Copy into writable ephemeral storage. Never expose the clone's git config.
+    command = [
+        "docker", "run", "--rm", "--pull=never", "--name", name,
+        "--network=none", "--read-only", "--cap-drop=ALL",
+        "--security-opt=no-new-privileges", "--user=65534:65534",
+        "--cpus=1", "--memory=1g", "--pids-limit=128",
+        "--tmpfs=/tmp:rw,size=768m,mode=1777", "--env=HOME=/tmp",
+        "--mount", f"type=bind,src={ws_real},dst=/source,readonly",
+        "--tmpfs=/source/.git:ro,size=1m", "--entrypoint=/bin/sh", image,
+        "-ec", 'mkdir /tmp/project && cp -R /source/. /tmp/project/ && cd /tmp/project && exec "$@"',
+        "runner", *command,
+    ]
 
     log.info("sandbox_run", command=redact_secrets(shlex.join(command)), workspace=ws_real)
 
@@ -111,7 +117,7 @@ async def run_command_in_workspace(
             cwd=ws_real,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env=env,
+
         )
         stdout_bytes, stderr_bytes = await asyncio.wait_for(proc.communicate(), timeout=timeout)
         stdout = redact_secrets(stdout_bytes.decode("utf-8", errors="replace"))
@@ -122,6 +128,9 @@ async def run_command_in_workspace(
     except asyncio.TimeoutError:
         try:
             proc.kill()
+            await proc.wait()
+            stop = await asyncio.create_subprocess_exec("docker", "rm", "-f", name)
+            await stop.wait()
         except Exception:
             pass
         log.warning("sandbox_timeout", command=command[0], timeout=timeout)
@@ -206,3 +215,4 @@ def list_changed_files(workspace_path: str) -> List[str]:
         return files
     except Exception:
         return []
+

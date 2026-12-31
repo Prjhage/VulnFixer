@@ -79,10 +79,11 @@ export const api = {
   },
 
   // Approvals & Human-In-The-Loop
-  async submitApproval(scanId, decision, notes = '') {
+  async submitApproval(scanId, decision, notes, reviewerKey) {
     return request(`/api/scans/${scanId}/approval`, {
       method: 'POST',
-      body: JSON.stringify({ decision, notes: notes || null, user_id: 'security_analyst' }),
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': reviewerKey },
+      body: JSON.stringify({ decision, notes: notes || null }),
     });
   },
   async getApproval(scanId) {

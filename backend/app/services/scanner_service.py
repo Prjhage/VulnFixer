@@ -90,7 +90,7 @@ def _normalize_finding(vuln: Dict, package_name: str, ecosystem: str, installed_
     cve = next((a for a in aliases if a.startswith("CVE-")), None)
     advisory_id = cve or osv_id
 
-    severity_raw = vuln.get("severity") or vuln.get("database_specific", {}).get("severity")
+    severity_raw = vuln.get("database_specific", {}).get("severity") or vuln.get("severity")
     severity = _normalize_severity(severity_raw)
 
     description = vuln.get("summary") or vuln.get("details", "")
@@ -126,6 +126,20 @@ async def _osv_batch_query(packages: List[Dict], client: httpx.AsyncClient) -> D
     return resp.json()
 
 
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(), reraise=True)
+async def _advisory(client: httpx.AsyncClient, advisory_id: str) -> Dict:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", advisory_id) or advisory_id in {".", ".."}:
+        raise ValueError("Invalid OSV identifier")
+    response = await client.get(
+        f"{get_settings().osv_api_base_url}/vulns/{advisory_id}", timeout=30
+    )
+    response.raise_for_status()
+    data = response.json()
+    if data.get("id") != advisory_id or not data.get("affected"):
+        raise ValueError("Incomplete OSV advisory")
+    return data
+
+
 async def scan_manifest(
     manifest_path: str,
     ecosystem: str,
@@ -148,7 +162,11 @@ async def scan_manifest(
                     "_version": pkg["version"],
                 })
     elif ecosystem == "PyPI":
-        for pkg in parse_requirements_txt(content):
+        packages = parse_requirements_txt(content)
+        lines = [line for line in content.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+        if len(packages) != len(lines) or any(not pkg.get("version") for pkg in packages):
+            raise ValueError("Only pinned Python requirements are supported")
+        for pkg in packages:
             if pkg.get("version"):
                 packages_to_scan.append({
                     "package": {"name": pkg["name"], "ecosystem": "PyPI"},
@@ -169,7 +187,7 @@ async def scan_manifest(
 
     if not packages_to_scan:
         log.info("scan_manifest_no_resolvable_packages", manifest=manifest_path)
-        return []
+        raise ValueError(f"No resolvable dependencies in {manifest_path}")
 
     # Build batch query (strip internal _name/_version keys)
     queries = [
@@ -179,22 +197,26 @@ async def scan_manifest(
 
     findings: List[Dict] = []
     async with httpx.AsyncClient() as client:
-        try:
-            data = await _osv_batch_query(queries, client)
-        except Exception as exc:
-            log.error("osv_batch_query_failed", error=str(exc), manifest=manifest_path)
-            return []
-
-        results = data.get("results", [])
+        data = await _osv_batch_query(queries, client)
+        results = data.get("results")
+        if not isinstance(results, list) or len(results) != len(queries):
+            raise ValueError("Incomplete OSV batch response")
+        details = {}
         for idx, result in enumerate(results):
+            if result.get("next_page_token") or "error" in result:
+                raise ValueError("Incomplete OSV results for package")
             vulns = result.get("vulns", [])
-            if not vulns:
-                continue
+            if not isinstance(vulns, list):
+                raise ValueError("Invalid OSV result")
             pkg_meta = packages_to_scan[idx] if idx < len(packages_to_scan) else {}
             pkg_name = pkg_meta.get("_name", "unknown")
             pkg_version = pkg_meta.get("_version", "unknown")
 
-            for vuln in vulns:
+            for summary in vulns:
+                advisory_id = summary["id"]
+                if advisory_id not in details:
+                    details[advisory_id] = await _advisory(client, advisory_id)
+                vuln = details[advisory_id]
                 finding = _normalize_finding(
                     vuln,
                     package_name=pkg_name,
@@ -210,8 +232,11 @@ async def scan_manifest(
 
 async def scan_all_manifests(manifests: List[Dict]) -> List[Dict]:
     """Scan all discovered manifests in parallel."""
+    supported = [m for m in manifests if m["path"] in {"package.json", "package-lock.json", "requirements.txt"}]
+    if not supported:
+        raise ValueError("No supported manifests to scan")
     tasks = []
-    for m in manifests:
+    for m in supported:
         path = m["path"]
         ecosystem = m["ecosystem"]
         content = m.get("content") or ""
@@ -219,15 +244,12 @@ async def scan_all_manifests(manifests: List[Dict]) -> List[Dict]:
         resolved = None
         if path == "package-lock.json":
             resolved = parse_package_lock(content)
+            if not resolved:
+                raise ValueError("Unsupported or empty package lock")
         tasks.append(scan_manifest(path, ecosystem, content, resolved))
 
-    results = await asyncio.gather(*tasks, return_exceptions=True)
-    all_findings: List[Dict] = []
-    for r in results:
-        if isinstance(r, Exception):
-            log.error("scan_manifest_exception", error=str(r))
-        else:
-            all_findings.extend(r)
+    results = await asyncio.gather(*tasks)
+    all_findings = [finding for group in results for finding in group]
 
     # De-duplicate by (package, version, advisory_id)
     seen = set()
@@ -239,3 +261,4 @@ async def scan_all_manifests(manifests: List[Dict]) -> List[Dict]:
             deduped.append(f)
 
     return deduped
+

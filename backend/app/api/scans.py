@@ -231,6 +231,12 @@ async def get_diff(scan_id: str, db: AsyncSession = Depends(get_db)):
     if not scan:
         raise HTTPException(status_code=404, detail="Scan not found")
 
+    from app.db.models import ReviewSnapshot
+    snapshot = await db.get(ReviewSnapshot, scan_id)
+    if snapshot:
+        return {"scan_id": scan_id, "diff": snapshot.payload["patch_diff"],
+                "changed_files": snapshot.payload["changed_files"], "attempt_number": None}
+
     # Get the most recent successful or latest attempt
     from sqlalchemy import select as sa_select
     result = await db.execute(
@@ -313,3 +319,4 @@ async def get_report(scan_id: str, db: AsyncSession = Depends(get_db)):
         "warnings": warnings,
         "audit_log_count": len(audit_logs),
     }
+

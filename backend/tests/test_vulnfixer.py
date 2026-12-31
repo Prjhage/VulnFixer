@@ -348,3 +348,117 @@ async def test_local_path_rejected(client):
 async def test_scan_not_found(client):
     resp = await client.get("/api/scans/nonexistent-id")
     assert resp.status_code == 404
+
+
+
+def test_node_with_test_directory(tmp_path):
+    from app.services.test_service import _detect_test_command
+    (tmp_path / "test").mkdir()
+    pkg = tmp_path / "package.json"
+    pkg.write_text('{"scripts":{"test":"node --test"}}')
+    assert _detect_test_command(str(tmp_path)) == ["npm", "test"]
+    pkg.write_text('{}')
+    assert _detect_test_command(str(tmp_path)) is None
+
+
+@pytest.mark.asyncio
+async def test_unavailable_runner_never_runs_on_host(tmp_path, monkeypatch):
+    from app.services.sandbox_service import run_command_in_workspace
+    monkeypatch.delenv("VULNFIXER_RUNNER_IMAGE", raising=False)
+    with patch("asyncio.create_subprocess_exec") as start:
+        with pytest.raises(RuntimeError):
+            await run_command_in_workspace(str(tmp_path), ["npm", "test"])
+        start.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_osv_batch_failures_are_not_clean():
+    from app.services import scanner_service as scanner
+    manifests = [dict(path="requirements.txt", ecosystem="PyPI", content="requests==2.20.0")]
+    with patch.object(scanner.httpx, "AsyncClient"), patch.object(
+        scanner, "_osv_batch_query",
+        side_effect=[TimeoutError(), {"results": []}, {"results": [{}]}],
+    ):
+        with pytest.raises(TimeoutError):
+            await scanner.scan_all_manifests(manifests)
+        with pytest.raises(ValueError):
+            await scanner.scan_all_manifests(manifests)
+        assert await scanner.scan_all_manifests(manifests) == []
+
+
+@pytest.mark.asyncio
+async def test_osv_details():
+    from app.services import scanner_service as scanner
+    detail = {"id": "TEST-1", "database_specific": {"severity": "HIGH"},
+              "affected": [{"package": {"name": "requests", "ecosystem": "PyPI"},
+                            "ranges": [{"events": [{"fixed": "2.21.0"}]}]}]}
+    with patch.object(scanner.httpx, "AsyncClient") as http, patch.object(
+        scanner, "_osv_batch_query", return_value={"results": [{"vulns": [{"id": "TEST-1"}]}]},
+    ):
+        http.return_value.__aenter__.return_value.get = AsyncMock(
+            return_value=MagicMock(**{"json.return_value": detail})
+        )
+        result = await scanner.scan_manifest("requirements.txt", "PyPI", "requests==2.20.0")
+        assert result[0]["fixed_version"] == "2.21.0"
+        assert result[0]["severity"] == "HIGH"
+
+
+@pytest.mark.asyncio
+async def test_snapshot_survives_cleanup(client, tmp_path, monkeypatch):
+    from app.agents import nodes
+    from app.db.database import get_db_context
+    from app.db import repositories as repo
+    from app.core.config import get_settings
+    from app.services import github_service as gh
+
+    monkeypatch.setattr(get_settings(), "api_key", "review-test")
+    monkeypatch.setattr(get_settings(), "github_token", "fake")
+    async with get_db_context() as db:
+        project = await repo.create_repository(db, "https://github.com/example/demo", "example", "demo")
+        scan = await repo.create_scan(db, project.id)
+    file = tmp_path / "requirements.txt"
+    file.write_text("demo==2.0.0")
+    state = dict(scan_id=scan.id, commit_sha="base", repository_owner="example",
+                 repository_name="demo", default_branch="main", repository_path=str(tmp_path),
+                 changed_files=[file.name], findings=[{"package_name": "demo"}],
+                 manifests=[{"path": file.name}], test_results={"passed": True, "ran": True},
+                 scan_results_after_fix=[], patch_diff="diff", repair_succeeded=True)
+    pending = await nodes.prepare_review(state)
+    await nodes.finalize_report(pending)
+    file.unlink()
+    url = f"/api/scans/{scan.id}/approval"
+    body = {"decision": "approved", "user_id": "untrusted"}
+    assert (await client.post(url, json=body)).status_code == 403
+    with patch.multiple(gh, get_latest_sha=AsyncMock(return_value="base"),
+                        create_branch=AsyncMock(), get_file_sha=AsyncMock(return_value="old"),
+                        push_file=AsyncMock(), create_pull_request=AsyncMock(
+                            return_value={"number": 1, "html_url": "https://github.com/example/demo/pull/1"})):
+        response = await client.post(url, headers={"X-API-Key": "review-test"}, json=body)
+        assert response.status_code == 201
+        assert response.json()["user_id"] == "local_reviewer"
+        assert gh.push_file.await_args.args[3] == "demo==2.0.0"
+        gh.create_pull_request.assert_awaited_once()
+        async with get_db_context() as db:
+            assert (await repo.get_scan(db, scan.id)).status == "completed"
+
+
+@pytest.mark.asyncio
+async def test_runner_flags(tmp_path, monkeypatch):
+    from app.services.sandbox_service import run_command_in_workspace
+    monkeypatch.setenv("VULNFIXER_RUNNER_IMAGE", "local-test")
+    process = MagicMock(returncode=0, communicate=AsyncMock(return_value=(b"ok", b"")))
+    with patch("asyncio.create_subprocess_exec", return_value=process) as start:
+        assert await run_command_in_workspace(str(tmp_path), ["npm", "test"]) == (0, "ok", "")
+        args = start.await_args.args
+        assert args[:2] == ("docker", "run")
+        assert {"--network=none", "--read-only", "--cap-drop=ALL", "--user=65534:65534"} <= set(args)
+
+
+@pytest.mark.asyncio
+async def test_skipped_tests_block_review(test_db):
+    from app.agents import nodes
+    state = dict(scan_id="skip", test_results={"ran": False, "skipped": True},
+                 current_finding={"advisory_id": "TEST"}, patch_diff="diff", upgrade_ok=True)
+    result = await nodes.evaluate_results(state)
+    assert not result["repair_succeeded"]
+    assert (await nodes.prepare_review(result))["approval_status"] == "blocked"

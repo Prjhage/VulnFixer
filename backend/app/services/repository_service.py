@@ -98,7 +98,7 @@ async def discover_manifests(owner: str, repo: str, branch: str = "main", token:
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
-    url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{branch}?recursive=0"
+    url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{branch}"
     async with httpx.AsyncClient(timeout=30) as client:
         try:
             resp = await client.get(url, headers=headers)
@@ -114,6 +114,8 @@ async def discover_manifests(owner: str, repo: str, branch: str = "main", token:
         if item.get("type") == "blob" and fname in MANIFEST_FILES:
             ecosystem = ECOSYSTEM_MAP.get(fname, "unknown")
             content = await _fetch_file_content(owner, repo, fname, branch, token)
+            if content is None:
+                raise RuntimeError(f"Could not read {fname}")
             found.append({
                 "path": fname,
                 "ecosystem": ecosystem,
@@ -198,3 +200,4 @@ def parse_package_lock(content: str) -> List[Dict[str, str]]:
         for name, info in data.get("dependencies", {}).items():
             packages.append({"name": name, "version": info.get("version", "unknown")})
     return packages
+

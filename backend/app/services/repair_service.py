@@ -148,7 +148,7 @@ async def apply_dependency_upgrade(
         # Run pip install to verify
         rc, stdout, stderr = await run_command_in_workspace(
             workspace_path,
-            ["pip", "install", f"{package_name}=={fixed_version}", "--dry-run", "--quiet"],
+            ["pip", "install", f"{package_name}=={fixed_version}", "--dry-run", "--quiet", "--no-index", "--find-links=/wheels"],
         )
         success = rc == 0
         return {
@@ -164,10 +164,10 @@ async def apply_dependency_upgrade(
             new_content = _pin_package_json(original_content, package_name, fixed_version)
             with open(manifest_path, "w", encoding="utf-8") as f:
                 f.write(new_content)
-            # Run npm install to regenerate lock
+            # Reject inconsistent locks. The disposable container cannot export a new lock.
             rc, stdout, stderr = await run_command_in_workspace(
                 workspace_path,
-                ["npm", "install", "--ignore-scripts", "--prefer-offline"],
+                ["npm", "ci", "--offline", "--ignore-scripts"],
                 timeout=120,
             )
             changed = ["package.json"]
@@ -207,3 +207,4 @@ def classify_failure(stdout: str, stderr: str) -> str:
     if any(k in combined for k in ("failed", "error", "assert", "assertion", "test")):
         return "test_regression"
     return "unknown"
+

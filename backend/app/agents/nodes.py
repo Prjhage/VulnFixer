@@ -122,7 +122,7 @@ async def discover_manifests(state: AgentState) -> AgentState:
         manifests = await repository_service.discover_manifests(
             state["repository_owner"],
             state["repository_name"],
-            state.get("default_branch", "main"),
+            state.get("commit_sha") or state.get("default_branch", "main"),
             token,
         )
         paths = [m["path"] for m in manifests]
@@ -170,6 +170,19 @@ async def normalize_findings(state: AgentState) -> AgentState:
     await _update_agent_run(state, current_node=node)
 
     findings = state.get("findings", [])
+    selected = state.get("selected_finding_ids", [])
+    if selected:
+        if len(selected) != 1:
+            raise ValueError("Select one finding per repair")
+        async with get_db_context() as db:
+            old = await db_repo.get_finding(db, selected[0])
+            if old and old.scan_id == scan_id:
+                keys = ("manifest_file", "ecosystem", "package_name", "installed_version", "advisory_id")
+                for item in findings:
+                    if all(item.get(k) == getattr(old, k) for k in keys):
+                        item["id"] = old.id
+                        return state
+        raise ValueError("Selected finding changed or disappeared. Start a fresh scan.")
     persisted_ids = []
 
     async with get_db_context() as db:
@@ -242,6 +255,12 @@ async def create_workspace(state: AgentState) -> AgentState:
         await _emit_event(scan_id, "node_error", node, err)
         return {**state, "errors": state.get("errors", []) + [err], "skip_to_report": True}
 
+    import subprocess
+    from pathlib import Path
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ws_path, text=True).strip()
+    if head != state.get("commit_sha") or any(p.is_symlink() for p in Path(ws_path).rglob("*")):
+        sandbox_service.cleanup_workspace(ws_path)
+        raise ValueError("Checkout changed or contains unsupported symlinks")
     await _emit_event(scan_id, "node_done", node, f"Workspace ready: {ws_path}")
     return {**state, "repository_path": ws_path}
 
@@ -306,11 +325,14 @@ async def apply_dependency_upgrade(state: AgentState) -> AgentState:
     finding = state.get("current_finding", {})
     ws_path = state.get("repository_path")
 
+    if not ws_path or finding.get("manifest_file") not in {"requirements.txt", "package.json"}:
+        raise ValueError("Repair requires a checkout and a supported direct dependency")
     result = await repair_service.apply_dependency_upgrade(ws_path, finding)
 
     return {
         **state,
         "attempt_count": attempt,
+        "upgrade_ok": bool(result.get("success")),
         "changed_files": result.get("changed_files", []),
         "failure_logs": result.get("stderr") if not result.get("success") else None,
     }
@@ -325,6 +347,8 @@ async def run_tests(state: AgentState) -> AgentState:
     await _update_agent_run(state, current_node=node)
 
     ws_path = state.get("repository_path")
+    if not ws_path:
+        raise ValueError("Missing test workspace")
     test_results = await test_service.run_tests(ws_path)
 
     patch_diff = sandbox_service.capture_diff(ws_path)
@@ -384,8 +408,9 @@ async def evaluate_results(state: AgentState) -> AgentState:
         for f in post_findings
     )
 
-    tests_ok = test_results.get("passed", False) or test_results.get("skipped", False)
-    repair_succeeded = tests_ok and not still_vulnerable
+    tests_ok = test_results.get("ran") and test_results.get("passed") and not test_results.get("skipped")
+    repair_succeeded = bool(tests_ok and not still_vulnerable and state.get("patch_diff")
+                            and state.get("upgrade_ok") and not state.get("errors"))
 
     # Persist RepairAttempt
     async with get_db_context() as db:
@@ -488,13 +513,31 @@ async def repair_compatibility(state: AgentState) -> AgentState:
 # ─── Node 14: prepare_review ──────────────────────────────────────────────────
 
 async def prepare_review(state: AgentState) -> AgentState:
+    if not state.get("repair_succeeded"):
+        return {**state, "approval_status": "blocked"}
     node = "prepare_review"
     scan_id = state["scan_id"]
     await _emit_event(scan_id, "node_start", node, "Preparing review package")
     await _update_agent_run(state, current_node=node)
 
+    from app.db.models import ReviewSnapshot
+    from pathlib import Path
+
+    files = state["changed_files"]
+    allowed = {"requirements.txt", "package.json", "package-lock.json"}
+    if not files or not set(files) <= allowed or not state.get("commit_sha"):
+        raise ValueError("Only tracked root manifests at a known commit can be published")
+    payload = {k: state[k] for k in (
+        "scan_id", "commit_sha", "repository_owner", "repository_name", "default_branch",
+        "findings", "changed_files", "test_results", "scan_results_after_fix",
+        "patch_diff", "repair_succeeded",
+    )}
+    root = Path(state["repository_path"])
+    payload["contents"] = {name: (root / name).read_bytes().decode("utf-8") for name in files}
     async with get_db_context() as db:
-        await db_repo.update_scan(db, scan_id, status="awaiting_approval")
+        db.add(ReviewSnapshot(scan_id=scan_id, payload=payload))
+        await db.flush()
+        await db.commit()
 
     await _emit_event(scan_id, "node_done", node,
                       "Review ready — awaiting explicit human approval before PR creation")
@@ -505,24 +548,15 @@ async def prepare_review(state: AgentState) -> AgentState:
 
 async def await_approval(state: AgentState) -> AgentState:
     """Read approval from the database — never inferred from LLM."""
+    if not state.get("repair_succeeded"):
+        return state
     node = "await_approval"
     scan_id = state["scan_id"]
     await _update_agent_run(state, current_node=node)
 
-    async with get_db_context() as db:
-        approval = await db_repo.get_approval(db, scan_id)
-
-    if approval:
-        decision = approval.decision
-        await _emit_event(scan_id, "node_done", node, f"Approval decision: {decision}")
-        return {**state, "approval_status": decision}
-
-    # Not yet decided — agent stays at this point
-    await _emit_event(scan_id, "node_done", node, "No approval recorded yet — status: pending")
+    # Only the authenticated approval endpoint can resume a snapshot.
     return {**state, "approval_status": "pending"}
 
-
-# ─── Node 16: create_pull_request ─────────────────────────────────────────────
 
 async def create_pull_request(state: AgentState) -> AgentState:
     node = "create_pull_request"
@@ -555,23 +589,19 @@ async def create_pull_request(state: AgentState) -> AgentState:
         # Get base SHA
         base_sha = await github_service.get_latest_sha(owner, repo, base_branch)
 
-        # Create branch
+        if not base_sha or state.get("commit_sha") != base_sha:
+            raise ValueError("Base branch changed. Rescan before publishing.")
+        contents = state.get("contents")
+        if not contents or not state.get("repair_succeeded"):
+            raise ValueError("Missing validated changes")
         await github_service.create_branch(owner, repo, branch_name, base_sha)
-
-        # Push changed files from workspace
-        ws_path = state.get("repository_path", "")
-        for fname in state.get("changed_files", []):
-            fpath = os.path.join(ws_path, fname)
-            if os.path.exists(fpath):
-                with open(fpath, "r", encoding="utf-8", errors="replace") as f:
-                    content = f.read()
-                existing_sha = await github_service.get_file_sha(owner, repo, fname, base_branch)
-                await github_service.push_file(
-                    owner, repo, fname, content,
-                    message=f"vulnfixer: update {fname} [{scan_id[:8]}]",
-                    branch=branch_name,
-                    sha=existing_sha,
-                )
+        for fname, content in contents.items():
+            existing_sha = await github_service.get_file_sha(owner, repo, fname, branch_name)
+            await github_service.push_file(
+                owner, repo, fname, content,
+                message=f"vulnfixer: update {fname} [{scan_id[:8]}]",
+                branch=branch_name, sha=existing_sha,
+            )
 
         # Generate PR body
         body = github_service.generate_pr_body(
@@ -620,6 +650,8 @@ async def finalize_report(state: AgentState) -> AgentState:
 
     if errors:
         final_status = "failed"
+    elif not state.get("manifests") and not state.get("pull_request_url"):
+        final_status = "incomplete"
     elif not findings:
         final_status = "clean"
     elif repair_ok and state.get("pull_request_url"):
@@ -631,7 +663,8 @@ async def finalize_report(state: AgentState) -> AgentState:
 
     async with get_db_context() as db:
         await db_repo.update_scan(db, scan_id,
-            status="completed",
+            status=("failed" if errors or final_status == "incomplete" else
+                    "awaiting_approval" if state.get("approval_status") == "pending" else "completed"),
             completed_at=datetime.now(timezone.utc),
         )
         if state.get("agent_run_id"):
@@ -654,3 +687,4 @@ async def cleanup_workspace(state: AgentState) -> AgentState:
         sandbox_service.cleanup_workspace(ws_path)
         await _emit_event(scan_id, "node_done", node, f"Workspace cleaned: {ws_path}")
     return {**state, "repository_path": None}
+

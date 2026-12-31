@@ -14,6 +14,15 @@ log = structlog.get_logger(__name__)
 
 def _detect_test_command(workspace_path: str) -> Optional[list]:
     """Auto-detect the appropriate test command for the repository."""
+    # A test/ directory is also a common Node convention.
+    pkg = Path(workspace_path) / "package.json"
+    if pkg.is_file():
+        import json
+        scripts = json.loads(pkg.read_text(encoding="utf-8")).get("scripts", {})
+        if scripts.get("test"):
+            return ["npm", "test"]
+        return None
+
     # Python projects
     if any(os.path.exists(os.path.join(workspace_path, f)) for f in ["pytest.ini", "setup.cfg", "pyproject.toml"]):
         return ["python", "-m", "pytest", "--tb=short", "-q"]
@@ -21,20 +30,6 @@ def _detect_test_command(workspace_path: str) -> Optional[list]:
         return ["python", "-m", "pytest", "--tb=short", "-q"]
     if os.path.exists(os.path.join(workspace_path, "test")):
         return ["python", "-m", "pytest", "--tb=short", "-q"]
-
-    # Node/npm projects
-    pkg_json = os.path.join(workspace_path, "package.json")
-    if os.path.exists(pkg_json):
-        try:
-            import json
-            with open(pkg_json) as f:
-                data = json.load(f)
-            scripts = data.get("scripts", {})
-            if "test" in scripts:
-                return ["npm", "test", "--", "--passWithNoTests"]
-        except Exception:
-            pass
-        return ["npm", "test", "--", "--passWithNoTests"]
 
     return None
 
@@ -59,6 +54,10 @@ async def run_tests(workspace_path: str, custom_command: Optional[list] = None) 
         }
 
     log.info("running_tests", command=cmd, workspace=workspace_path)
+    if cmd == ["npm", "test"]:
+        cmd = ["sh", "-ec", "npm ci --offline --ignore-scripts && npm test"]
+    elif cmd[0] == "python" and (Path(workspace_path) / "requirements.txt").is_file():
+        cmd = ["sh", "-ec", "python -m pip install --no-index --find-links=/wheels --target=/tmp/deps -r requirements.txt && PYTHONPATH=/tmp/deps python -m pytest --tb=short -q"]
     rc, stdout, stderr = await run_command_in_workspace(workspace_path, cmd, timeout=180)
 
     passed = rc == 0
@@ -92,3 +91,4 @@ async def run_tests(workspace_path: str, custom_command: Optional[list] = None) 
         "stderr": stderr,
         "passed": passed,
     }
+

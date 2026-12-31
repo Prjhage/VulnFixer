@@ -51,4 +51,7 @@ class AgentState(TypedDict, total=False):
 
     # ── Internal flow control ──────────────────────────────────────────────
     skip_to_report: bool                # set True to bypass repair flow
+    contents: Dict[str, str]
+    upgrade_ok: bool
     repair_succeeded: bool
+

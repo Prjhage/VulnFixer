@@ -15,6 +15,7 @@ export function ReviewPage() {
   const [pullRequest, setPullRequest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [reviewerKey, setReviewerKey] = useState('');
   const [notes, setNotes] = useState('');
   const [toast, setToast] = useState(null);
 
@@ -50,7 +51,8 @@ export function ReviewPage() {
     if (!scanId) return;
     setSubmitting(true);
     try {
-      const app = await api.submitApproval(scanId, decision, notes);
+      const app = await api.submitApproval(scanId, decision, notes, reviewerKey);
+      setReviewerKey('');
       setApproval(app);
       setToast({
         message: decision === 'approved'
@@ -247,10 +249,14 @@ export function ReviewPage() {
               />
             </div>
 
+            <label className="block text-xs">Reviewer API key
+              <input type="password" className="input" autoComplete="off"
+                value={reviewerKey} onChange={(e) => setReviewerKey(e.target.value)} />
+            </label>
             <div className="flex items-center gap-3 pt-2">
               <button
                 onClick={() => handleDecision('approved')}
-                disabled={submitting}
+                disabled={submitting || !reviewerKey}
                 className="btn btn-primary text-xs py-2.5 px-6 flex items-center gap-2 shadow-lg shadow-cyan-500/20"
               >
                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
@@ -259,7 +265,7 @@ export function ReviewPage() {
 
               <button
                 onClick={() => handleDecision('rejected')}
-                disabled={submitting}
+                disabled={submitting || !reviewerKey}
                 className="btn btn-danger text-xs py-2.5 px-5 flex items-center gap-2"
               >
                 <X size={14} />
