@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VulnFixer — Dependency checks and tested upgrades</title>
+<meta name="description" content="Check Python and npm dependencies against OSV, trace imports, preview upgrades and run your tests before changing a pin.">
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;color:#102827;background:#fafbf7;font:16px/1.55 Arial,Helvetica,sans-serif;--green:#007960;--line:#d5dfda}
+a{color:inherit;text-decoration:none}a:hover,summary:hover{color:var(--green)}
+button,summary{cursor:pointer}button{color:inherit;background:none;font:inherit;border:0}
+.wrap{width:min(1160px,89%);margin:auto}
+header,.row,.brand,nav,.install,footer,.tabs,.meta{display:flex;align-items:center}
+header,footer,.row{justify-content:space-between}
+header{height:82px}.brand{font-size:24px;font-weight:750;letter-spacing:-1px;gap:9px}
+nav{gap:36px;font-size:14px;font-weight:550}
+.cta{display:inline-flex;align-items:center;gap:16px;background:#0e2926;color:white;padding:11px 19px;border-radius:8px;font-size:14px;font-weight:bold}
+.cta:hover,.install button:hover{background:#006d58;color:white}
+.hero{border-block:1px solid var(--line);overflow:hidden;background:radial-gradient(ellipse at 80% 55%,#def6e9,transparent 46%)}
+.grid{display:grid;grid-template-columns:54% 46%;align-items:center;min-height:610px;padding:62px 0}
+.art{width:115%;margin:-8% 0 -8% -7%;display:block}
+.eyebrow,.meta,.label,.hint,code,pre,.tabs button{font:13px/1.55 'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+.eyebrow,.label{color:var(--green);font-weight:bold;letter-spacing:1.35px;text-transform:uppercase;font-size:12px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;border-radius:40px;background:#e2f5e9;padding:6px 13px;border:1px solid #baddcb;letter-spacing:.5px;text-transform:none}
+.eyebrow:before{content:'';width:7px;height:7px;background:#009970;border-radius:50%;box-shadow:0 0 0 3px #c7ebda}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(47px,5.13vw,73px);letter-spacing:-.067em;line-height:1.04;margin:24px 0 20px}
+em{font-style:normal;color:var(--green)}
+p{color:#475f5a}.lead{font-size:19px;max-width:485px;line-height:1.56;letter-spacing:-.32px}
+.install{margin-top:30px;gap:22px;flex-wrap:wrap}.install code{background:#102827;color:white;padding:0 8px 0 18px;display:flex;align-items:center;gap:15px;border-radius:9px;height:56px;font-size:15px}
+.install code b{color:#66e2ae}.install button,.copy{display:grid;place-items:center;border:1px solid #43605b;border-radius:6px;padding:9px;color:white}
+.install a{font-size:15px;font-weight:bold;border-bottom:1px solid #97aca4}
+.grid>div{position:relative;z-index:1}.art{pointer-events:none}.hint{color:#536961;font-size:12px;margin-top:15px}
+section.block{padding:80px 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(32px,3.4vw,48px);line-height:1.1;letter-spacing:-.055em;margin:12px 0 34px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:28px}
+.card svg{width:44px;height:44px;padding:10px;color:var(--green);background:#e2f5e9;border-radius:11px}
+h3{font-size:22px;letter-spacing:-.04em;margin:18px 0 8px}
+.demo{display:grid;grid-template-columns:36% 61%;justify-content:space-between;align-items:center}
+.console{background:#102827;border-radius:16px;color:#edfff6;overflow:hidden;min-width:0}
+.tabs{gap:4px;padding:10px;border-bottom:1px solid #38504c}
+.tabs button{color:#aac0bb;padding:9px 16px;border-radius:7px}
+.tabs button[aria-pressed=true]{background:#285449;color:#94ffd5}
+.copy{margin-left:auto}.copy:hover{background:#316b5b}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px;min-height:215px;line-height:1.9;font-size:14px}
+#cmd{color:#7debc0}.meta{padding:13px 24px;border-top:1px solid #38504c;color:#adcbc2;font-size:12px}
+details{padding:20px 0;border-top:1px solid var(--line)}
+summary{list-style:none;font-weight:600;font-size:18px;letter-spacing:-.4px}
+summary:after{content:'+';float:right}details[open] summary:after{content:'−'}
+details p{margin:12px 32px 0 0;max-width:760px}details a,footer a{text-decoration:underline;text-underline-offset:4px}
+footer{padding:32px 0;gap:18px;flex-wrap:wrap;font-size:14px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#102827;color:white;border-radius:12px;padding:12px 20px}#toast:empty{display:none}
+@media(max-width:950px){nav{gap:18px}.install{gap:14px}.lead{font-size:17px}.card{padding:20px}.art{width:112%}}
+@media(max-width:780px){nav{display:none}header{height:70px}.brand{font-size:21px}.grid,.cards,.demo{grid-template-columns:1fr}.grid{padding:46px 0 0}.art{width:100%;max-width:480px;margin:0 auto}.hero{background:radial-gradient(ellipse at 50% 75%,#ddf5e9,transparent 52%)}h1{font-size:clamp(35px,10.4vw,61px)}section.block{padding:50px 0}.demo{gap:26px}.tabs button{padding:8px}pre{padding:17px;font-size:13px}.install code{font-size:14px;gap:10px}.cta{padding:9px 13px}.hint{font-size:11px}.card{padding:24px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></g></symbol></svg>
+<header class="wrap"><a class="brand" href="#"><svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true"><path fill="#007960" d="M17 1L33 7V17Q33 29 17 37Q1 29 1 17V7Z"/><path stroke="white" stroke-width="4" fill="none" d="M8 14L16 24L26 10"/></svg>VulnFixer</a>
+<nav><a href="#features">Features</a><a href="#commands">Commands</a><a href="#faq">FAQ</a></nav>
+<a class="cta" href="https://pypi.org/project/vulnfixer/">View on PyPI <span aria-hidden="true"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12L12 2M3 2H12V11"/></svg></span></a></header>
+<main><div class="hero"><div class="wrap grid"><div>
+<a class="eyebrow" href="https://pypi.org/project/vulnfixer/0.1.0/">v0.1.0 available on PyPI</a>
+<h1>Fix dependencies.<br><em>Keep builds green.</em></h1>
+<p class="lead">Find vulnerable Python and npm packages, trace where you use them, and test upgrades before changing your project.</p>
+<div class="install"><code><b>$</b>pip install vulnfixer<button aria-label="Copy install command" data-copy="pip install vulnfixer"><svg width="18" height="18"><use href="#copy"/></svg></button></code><a href="#commands">Explore commands ↓</a></div>
+<div class="hint">Python 3.10+ &nbsp;·&nbsp; Free to use &nbsp;·&nbsp; No API key</div></div>
+<svg class="art" viewBox="0 0 600 550" role="img" aria-label="Exploded diagram of a dependency stack with a verified shield">
+<defs>
+<pattern id="grid" width="64" height="34" patternUnits="userSpaceOnUse"><path d="M0 0L64 34M64 0L0 34" stroke="#548578" stroke-width=".6" opacity=".32"/></pattern>
+<radialGradient id="fade"><stop offset=".58" stop-color="white"/><stop offset="1"/></radialGradient>
+<mask id="mask"><rect width="600" height="550" fill="url(#fade)"/></mask>
+<linearGradient id="top" x2="1" y2="1"><stop stop-color="#f5fff9"/><stop offset="1" stop-color="#88ebc7"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#49bc9b"/><stop offset=".49" stop-color="#86e3c2"/><stop offset=".51" stop-color="#13a282"/><stop offset="1" stop-color="#067660"/></linearGradient>
+<linearGradient id="face" x2=".8" y2="1"><stop stop-color="#15b88c"/><stop offset="1" stop-color="#005547"/></linearGradient>
+<filter id="shadow" x="-50%" y="-50%" width="200%" height="220%"><feGaussianBlur stdDeviation="13"/></filter>
+<g id="layer" stroke="#114b42" stroke-width="1.6" stroke-linejoin="round">
+<path d="M110 0V27Q110 34 120 39L286 127Q300 134 314 127L480 39Q490 34 490 27V0" fill="var(--side)"/>
+<path d="M120 -9L286 -97Q300 -104 314 -97L480 -9Q500 1 480 11L314 99Q300 106 286 99L120 11Q100 1 120 -9Z" fill="var(--surface)"/>
+<path d="M136 1L300 -86L464 1L300 88Z" stroke="var(--trim)" stroke-dasharray="4 4" fill="none"/>
+<path d="M137 34l28 15m7 4l8 4" stroke="var(--trim)" stroke-width="5" stroke-linecap="round"/>
+<path d="M412 64l49 -26" stroke="#b5ffe0" stroke-width="4" stroke-linecap="round"/>
+</g>
+</defs>
+<rect width="600" height="550" fill="url(#grid)" mask="url(#mask)"/>
+<path d="M92 398L300 508L508 398L300 289Z" fill="#215e50" opacity=".24" filter="url(#shadow)"/>
+<use href="#layer" y="355" style="--surface:#275451;--side:#102f30;--trim:#6de4b9"/>
+<use href="#layer" y="285" style="--surface:#f7fffc;--side:#c3d9d2;--trim:#47877b"/>
+<path d="M118 210V359M482 210V359M300 315V452" stroke="#146552" stroke-dasharray="4 5"/>
+<use href="#layer" y="210" style="--surface:url(#top);--side:url(#edge);--trim:#056959"/>
+<ellipse cx="303" cy="239" rx="76" ry="20" fill="#074836" opacity=".35" filter="url(#shadow)"/>
+<g stroke="#073e36" stroke-width="2" stroke-linejoin="round">
+<path d="M219 89L300 41L324 48L393 78V141Q393 209 310 256L289 249Z" fill="url(#edge)"/>
+<path d="M219 89L324 48L393 78L377 87L303 60L219 97Z" fill="#adffdc"/>
+<path d="M210 98L303 56L377 86V146Q377 212 289 249Q210 215 210 152Z" fill="url(#face)"/>
+<path d="M220 105L303 68L366 94V146Q365 203 289 237Q220 205 220 152Z" fill="none" stroke="#78ebc5"/>
+<path d="M254 151L281 178L336 110" stroke="#083c34" stroke-width="21" fill="none"/>
+<path d="M252 147L279 174L334 106" stroke="#f3fff7" stroke-width="17" fill="none"/>
+</g>
+<g fill="none" stroke="#236b5b" stroke-width="1.4"><path d="M164 202L93 165H43M446 283L509 242H590M233 435L160 477H73"/></g>
+<g fill="#007960"><circle cx="164" cy="202" r="5"/><circle cx="446" cy="283" r="5"/><circle cx="233" cy="435" r="5"/></g>
+<g fill="#145648" font-family="monospace" font-size="13" font-weight="bold" letter-spacing="1"><text x="43" y="155">01 / SCAN</text><text x="510" y="232">02 / TEST</text><text x="73" y="466">03 / APPLY</text></g>
+</svg></div></div>
+<section class="wrap block" id="features"><div class="label">Workflow</div><h2>From advisory to tested upgrade</h2>
+<div class="cards">
+<article class="card"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg><h3>Check your dependencies</h3><p>Match exact versions against OSV advisories. Group duplicate records and filter the HTML report by severity.</p></article>
+<article class="card"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6M14 2l-4 20"/></svg><h3>Trace calls to source</h3><p>See which files import a package and which functions they call. Separate test references from application code.</p></article>
+<article class="card"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-7L2 9m0-6v6h6m0 3 3 3 6-7"/></svg><h3>Test before applying</h3><p>Preview a pin change and compare baseline and upgrade tests in temporary copies. Roll back supported edits if needed.</p></article>
+</div></section>
+<section class="wrap block demo" id="commands"><div><div class="label">Command guide</div><h2>Try it in your terminal</h2><p id="note">Run from your project root to check which dependency versions VulnFixer can read offline.</p></div>
+<div class="console"><div class="tabs"><button aria-pressed="true">Doctor</button><button aria-pressed="false">Scan</button><button aria-pressed="false">Usage</button><button aria-pressed="false">Fix</button><button class="copy" aria-label="Copy selected command"><svg width="17" height="17"><use href="#copy"/></svg></button></div>
+<pre>$ <span id="cmd">vulnfixer doctor .</span>
+
+<span id="result">Offline inventory: 2 exact versions, 0 skipped
+Inventory coverage estimate: 100.0%</span></pre>
+<div class="meta">Example output · No commands run in this browser</div></div></section>
+<section class="wrap block" id="faq"><div class="label">FAQ</div><h2>Before your first scan</h2>
+<details open><summary>What do I need to install?</summary><p>Use Python 3.10 or newer and pip, ideally in a virtual environment. JavaScript and TypeScript usage analysis needs Node.js 22 or newer. Install npm to test npm upgrades. Check the installation with <code>vulnfixer --version</code>.</p></details>
+<details><summary>Which dependency files work?</summary><p>Use requirements.txt, pyproject.toml, uv.lock, package.json or package-lock.json (v2 or v3). Prefer lockfiles for exact versions. Check skipped entries with <code>vulnfixer doctor .</code> before relying on a report.</p></details>
+<details><summary>What data leaves my machine?</summary><p>Doctor and usage run offline by default. Online scans send package names and versions to <a href="https://osv.dev/">OSV</a>. Recommendations and optional resolution contact registries. Check your organization’s policy before scanning private projects.</p></details>
+<details><summary>Does a scan change my project?</summary><p>Scanning leaves dependency pins alone. Reports are written when requested. Use <code>vulnfixer recommend .</code> to review candidates, then preview a change. Only use <code>--apply</code> after reviewing the diff. Run tests only on trusted projects because temporary copies can still execute code on your machine.</p></details>
+<details><summary>How should I interpret the results?</summary><p>Advisories identify affected versions. Static references cannot establish runtime exposure. Scan exit code 0 means no findings in the checked scope, 1 means findings and 2 means an incomplete check or error.</p></details>
+<details><summary>Is VulnFixer free?</summary><p>Yes, for personal, educational and internal business use. VulnFixer is proprietary. Modification and resale are restricted. See the LICENSE included in the <a href="https://pypi.org/project/vulnfixer/0.1.0/">release</a> for full terms.</p></details>
+</section></main>
+<footer class="wrap"><strong>VulnFixer · Built by <a href="https://github.com/Prjhage">Prajwal Hage</a></strong><a href="https://pypi.org/project/vulnfixer/">Package &amp; release history <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12L12 2M3 2H12V11"/></svg></a></footer>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),cmd=$('#cmd'),result=$('#result'),note=$('#note');
+const examples=[
+[cmd.textContent,result.textContent,note.textContent],
+['vulnfixer scan . --severity --html report.html','2 versions checked | 7 findings | 0 skipped\nCritical 0 | High 2 | Medium 5 | Low 0 | Unknown 0','Send package names and versions to OSV. Open report.html locally to filter findings. Choose a fresh filename for each report.'],
+['vulnfixer usage .','PyPI requests 2.31.0\n  [application] example.py:1 import requests\n  [application] example.py:2 call requests.Session()','Inspect imports and direct calls offline. A reference alone cannot prove that your application reaches vulnerable code.'],
+['vulnfixer fix requests==2.33.0 . --dry-run','--- before\n+++ after\n-requests==2.31.0\n+requests==2.33.0\nPreview only. Add --apply to write the pin.','Example for a direct requirements.txt pin. Replace the version with a candidate from vulnfixer recommend . and review compatibility before applying.']
+];
+const tabs=document.querySelectorAll('.tabs [aria-pressed]');
+tabs.forEach((b,i)=>b.onclick=()=>{
+ tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
+ [cmd.textContent,result.textContent,note.textContent]=examples[i];
+});
+let timer;
+document.querySelectorAll('.copy,[data-copy]').forEach(b=>b.onclick=async()=>{
+ const value=b.dataset.copy||cmd.textContent;
+ try{await navigator.clipboard.writeText(value);$('#toast').textContent='Command copied';clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',1900)}
+ catch{window.prompt('Copy this command',value)}
+});
+</script></body></html>
