@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
+<title>VulnFixer — Dependency checks for Python and npm</title>
+<defs><radialGradient id="violet" cx=".78" cy=".5" r=".65"><stop stop-color="#422975"/><stop offset="1" stop-color="#0b0a14"/></radialGradient></defs>
+<rect width="1200" height="360" rx="22" fill="url(#violet)"/>
+<g transform="translate(705 6) scale(.65)"><defs>
+<pattern id="grid" width="64" height="34" patternUnits="userSpaceOnUse"><path d="M0 0L64 34M64 0L0 34" stroke="#b49bff" stroke-width=".6" opacity=".32"/></pattern>
+<radialGradient id="fade"><stop offset=".58" stop-color="white"/><stop offset="1"/></radialGradient>
+<mask id="mask"><rect width="600" height="550" fill="url(#fade)"/></mask>
+<linearGradient id="top" x2="1" y2="1"><stop stop-color="#f2edff"/><stop offset="1" stop-color="#a38aff"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#9471fa"/><stop offset=".49" stop-color="#cebcff"/><stop offset=".51" stop-color="#7850dc"/><stop offset="1" stop-color="#492f96"/></linearGradient>
+<linearGradient id="face" x2=".8" y2="1"><stop stop-color="#996fff"/><stop offset="1" stop-color="#412192"/></linearGradient>
+<filter id="shadow" x="-50%" y="-50%" width="200%" height="220%"><feGaussianBlur stdDeviation="13"/></filter>
+
+</defs>
+<rect width="600" height="550" fill="url(#grid)" mask="url(#mask)"/>
+<path d="M92 398L300 508L508 398L300 289Z" fill="#926aff" opacity=".24" filter="url(#shadow)"/>
+<g transform="translate(0 355)" stroke="#2e205b" stroke-width="1.6" stroke-linejoin="round">
+<path d="M110 0V27Q110 34 120 39L286 127Q300 134 314 127L480 39Q490 34 490 27V0" fill="#211944"/>
+<path d="M120 -9L286 -97Q300 -104 314 -97L480 -9Q500 1 480 11L314 99Q300 106 286 99L120 11Q100 1 120 -9Z" fill="#4e4088"/>
+<path d="M136 1L300 -86L464 1L300 88Z" stroke="#72ebd0" stroke-dasharray="4 4" fill="none"/>
+<path d="M137 34l28 15m7 4l8 4" stroke="#72ebd0" stroke-width="5" stroke-linecap="round"/>
+<path d="M412 64l49 -26" stroke="#e3dbff" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g transform="translate(0 285)" stroke="#2e205b" stroke-width="1.6" stroke-linejoin="round">
+<path d="M110 0V27Q110 34 120 39L286 127Q300 134 314 127L480 39Q490 34 490 27V0" fill="#b3a3df"/>
+<path d="M120 -9L286 -97Q300 -104 314 -97L480 -9Q500 1 480 11L314 99Q300 106 286 99L120 11Q100 1 120 -9Z" fill="#f6f2ff"/>
+<path d="M136 1L300 -86L464 1L300 88Z" stroke="#665592" stroke-dasharray="4 4" fill="none"/>
+<path d="M137 34l28 15m7 4l8 4" stroke="#665592" stroke-width="5" stroke-linecap="round"/>
+<path d="M412 64l49 -26" stroke="#e3dbff" stroke-width="4" stroke-linecap="round"/>
+</g>
+<path d="M118 210V359M482 210V359M300 315V452" stroke="#9780cd" stroke-dasharray="4 5"/>
+<g transform="translate(0 210)" stroke="#2e205b" stroke-width="1.6" stroke-linejoin="round">
+<path d="M110 0V27Q110 34 120 39L286 127Q300 134 314 127L480 39Q490 34 490 27V0" fill="url(#edge)"/>
+<path d="M120 -9L286 -97Q300 -104 314 -97L480 -9Q500 1 480 11L314 99Q300 106 286 99L120 11Q100 1 120 -9Z" fill="url(#top)"/>
+<path d="M136 1L300 -86L464 1L300 88Z" stroke="#483188" stroke-dasharray="4 4" fill="none"/>
+<path d="M137 34l28 15m7 4l8 4" stroke="#483188" stroke-width="5" stroke-linecap="round"/>
+<path d="M412 64l49 -26" stroke="#e3dbff" stroke-width="4" stroke-linecap="round"/>
+</g>
+<ellipse cx="303" cy="239" rx="76" ry="20" fill="#2b1854" opacity=".35" filter="url(#shadow)"/>
+<g stroke="#281457" stroke-width="2" stroke-linejoin="round">
+<path d="M219 89L300 41L324 48L393 78V141Q393 209 310 256L289 249Z" fill="url(#edge)"/>
+<path d="M219 89L324 48L393 78L377 87L303 60L219 97Z" fill="#8fffe4"/>
+<path d="M210 98L303 56L377 86V146Q377 212 289 249Q210 215 210 152Z" fill="url(#face)"/>
+<path d="M220 105L303 68L366 94V146Q365 203 289 237Q220 205 220 152Z" fill="none" stroke="#50ddbc"/>
+<path d="M254 151L281 178L336 110" stroke="#18213a" stroke-width="21" fill="none"/>
+<path d="M252 147L279 174L334 106" stroke="#f8fffc" stroke-width="17" fill="none"/>
+</g>
+</g>
+<g font-family="Arial, sans-serif"><circle cx="78" cy="78" r="6" fill="#72ebd0"/>
+<text x="98" y="85" fill="#cbbaff" font-size="20" letter-spacing="3" font-weight="bold">PYTHON  /  npm</text>
+<text x="66" y="204" font-size="110" letter-spacing="-6" font-weight="bold" fill="#faf9ff">Vuln<tspan fill="#b9a1ff">Fixer</tspan></text>
+<text x="73" y="276" font-size="33" fill="#ded8f3">Check dependencies. Test upgrades.</text></g></svg>
