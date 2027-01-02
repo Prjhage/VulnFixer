@@ -5,56 +5,75 @@
 <meta name="description" content="Check Python and npm dependencies against OSV, trace imports, preview upgrades and run your tests before changing a pin.">
 <style>
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}
-body{margin:0;color:#102827;background:#fafbf7;font:16px/1.55 Arial,Helvetica,sans-serif;--green:#007960;--line:#d5dfda}
-a{color:inherit;text-decoration:none}a:hover,summary:hover{color:var(--green)}
+body{margin:0;color:#f7f5ff;background:#0b0a14;font:16px/1.55 Arial,Helvetica,sans-serif;--violet:#b9a1ff;--line:#302c46}
+a{color:inherit;text-decoration:none}a:hover,summary:hover{color:var(--violet)}
 button,summary{cursor:pointer}button{color:inherit;background:none;font:inherit;border:0}
 .wrap{width:min(1160px,89%);margin:auto}
 header,.row,.brand,nav,.install,footer,.tabs,.meta{display:flex;align-items:center}
 header,footer,.row{justify-content:space-between}
 header{height:82px}.brand{font-size:24px;font-weight:750;letter-spacing:-1px;gap:9px}
 nav{gap:36px;font-size:14px;font-weight:550}
-.cta{display:inline-flex;align-items:center;gap:16px;background:#0e2926;color:white;padding:11px 19px;border-radius:8px;font-size:14px;font-weight:bold}
-.cta:hover,.install button:hover{background:#006d58;color:white}
-.hero{border-block:1px solid var(--line);overflow:hidden;background:radial-gradient(ellipse at 80% 55%,#def6e9,transparent 46%)}
+.cta{display:inline-flex;align-items:center;gap:16px;background:#6942db;color:white;padding:11px 19px;border-radius:8px;font-size:14px;font-weight:bold}
+.cta:hover,.install button:hover{background:#8055ed;color:white}
+.hero{border-block:1px solid var(--line);overflow:hidden;background:radial-gradient(ellipse at 80% 55%,#37235f,transparent 46%)}
 .grid{display:grid;grid-template-columns:54% 46%;align-items:center;min-height:610px;padding:62px 0}
 .art{width:115%;margin:-8% 0 -8% -7%;display:block}
 .eyebrow,.meta,.label,.hint,code,pre,.tabs button{font:13px/1.55 'SFMono-Regular',Consolas,'Liberation Mono',monospace}
-.eyebrow,.label{color:var(--green);font-weight:bold;letter-spacing:1.35px;text-transform:uppercase;font-size:12px}
-.eyebrow{display:inline-flex;align-items:center;gap:10px;border-radius:40px;background:#e2f5e9;padding:6px 13px;border:1px solid #baddcb;letter-spacing:.5px;text-transform:none}
-.eyebrow:before{content:'';width:7px;height:7px;background:#009970;border-radius:50%;box-shadow:0 0 0 3px #c7ebda}
+.eyebrow,.label{color:var(--violet);font-weight:bold;letter-spacing:1.35px;text-transform:uppercase;font-size:12px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;border-radius:40px;background:#261e40;padding:6px 13px;border:1px solid #53427d;letter-spacing:.5px;text-transform:none}
+.eyebrow:before{content:'';width:7px;height:7px;background:#53e5c0;border-radius:50%;box-shadow:0 0 0 3px #28454c}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(47px,5.13vw,73px);letter-spacing:-.067em;line-height:1.04;margin:24px 0 20px}
-em{font-style:normal;color:var(--green)}
-p{color:#475f5a}.lead{font-size:19px;max-width:485px;line-height:1.56;letter-spacing:-.32px}
-.install{margin-top:30px;gap:22px;flex-wrap:wrap}.install code{background:#102827;color:white;padding:0 8px 0 18px;display:flex;align-items:center;gap:15px;border-radius:9px;height:56px;font-size:15px}
-.install code b{color:#66e2ae}.install button,.copy{display:grid;place-items:center;border:1px solid #43605b;border-radius:6px;padding:9px;color:white}
-.install a{font-size:15px;font-weight:bold;border-bottom:1px solid #97aca4}
-.grid>div{position:relative;z-index:1}.art{pointer-events:none}.hint{color:#536961;font-size:12px;margin-top:15px}
+em{font-style:normal;color:var(--violet)}
+p{color:#bbb8cf}.lead{font-size:19px;max-width:485px;line-height:1.56;letter-spacing:-.32px}
+.install{margin-top:30px;gap:22px;flex-wrap:wrap}.install code{background:#161529;color:white;padding:0 8px 0 18px;display:flex;align-items:center;gap:15px;border-radius:9px;height:56px;font-size:15px}
+.install code b{color:#65ebca}.install button,.copy{display:grid;place-items:center;border:1px solid #504968;border-radius:6px;padding:9px;color:white}
+.install a{font-size:15px;font-weight:bold;border-bottom:1px solid #8678aa}
+.grid>div{position:relative;z-index:1}.art{pointer-events:none}.hint{color:#aca7c6;font-size:12px;margin-top:15px}
 section.block{padding:80px 0;border-bottom:1px solid var(--line)}
 h2{font-size:clamp(32px,3.4vw,48px);line-height:1.1;letter-spacing:-.055em;margin:12px 0 34px}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:28px}
-.card svg{width:44px;height:44px;padding:10px;color:var(--green);background:#e2f5e9;border-radius:11px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card{background:#141221;border:1px solid var(--line);border-radius:14px;padding:28px}
+.card svg{width:44px;height:44px;padding:10px;color:var(--violet);background:#261e40;border-radius:11px}
 h3{font-size:22px;letter-spacing:-.04em;margin:18px 0 8px}
 .demo{display:grid;grid-template-columns:36% 61%;justify-content:space-between;align-items:center}
-.console{background:#102827;border-radius:16px;color:#edfff6;overflow:hidden;min-width:0}
-.tabs{gap:4px;padding:10px;border-bottom:1px solid #38504c}
-.tabs button{color:#aac0bb;padding:9px 16px;border-radius:7px}
-.tabs button[aria-pressed=true]{background:#285449;color:#94ffd5}
-.copy{margin-left:auto}.copy:hover{background:#316b5b}
+.console{background:#161529;border-radius:16px;color:#f5f3ff;overflow:hidden;min-width:0}
+.tabs{gap:4px;padding:10px;border-bottom:1px solid #393351}
+.tabs button{color:#c4bddb;padding:9px 16px;border-radius:7px}
+.tabs button[aria-pressed=true]{background:#403266;color:#e4d9ff}
+.copy{margin-left:auto}.copy:hover{background:#513d7f}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px;min-height:215px;line-height:1.9;font-size:14px}
-#cmd{color:#7debc0}.meta{padding:13px 24px;border-top:1px solid #38504c;color:#adcbc2;font-size:12px}
+#cmd{color:#72ebd0}.meta{padding:13px 24px;border-top:1px solid #393351;color:#c6bfda;font-size:12px}
 details{padding:20px 0;border-top:1px solid var(--line)}
 summary{list-style:none;font-weight:600;font-size:18px;letter-spacing:-.4px}
 summary:after{content:'+';float:right}details[open] summary:after{content:'−'}
 details p{margin:12px 32px 0 0;max-width:760px}details a,footer a{text-decoration:underline;text-underline-offset:4px}
 footer{padding:32px 0;gap:18px;flex-wrap:wrap;font-size:14px}
-#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#102827;color:white;border-radius:12px;padding:12px 20px}#toast:empty{display:none}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#161529;color:white;border-radius:12px;padding:12px 20px}#toast:empty{display:none}
 @media(max-width:950px){nav{gap:18px}.install{gap:14px}.lead{font-size:17px}.card{padding:20px}.art{width:112%}}
-@media(max-width:780px){nav{display:none}header{height:70px}.brand{font-size:21px}.grid,.cards,.demo{grid-template-columns:1fr}.grid{padding:46px 0 0}.art{width:100%;max-width:480px;margin:0 auto}.hero{background:radial-gradient(ellipse at 50% 75%,#ddf5e9,transparent 52%)}h1{font-size:clamp(35px,10.4vw,61px)}section.block{padding:50px 0}.demo{gap:26px}.tabs button{padding:8px}pre{padding:17px;font-size:13px}.install code{font-size:14px;gap:10px}.cta{padding:9px 13px}.hint{font-size:11px}.card{padding:24px}}
+@media(max-width:780px){nav{display:none}header{height:70px}.brand{font-size:21px}.grid,.cards,.demo{grid-template-columns:1fr}.grid{padding:46px 0 0}.art{width:100%;max-width:480px;margin:0 auto}.hero{background:radial-gradient(ellipse at 50% 75%,#37235f,transparent 52%)}h1{font-size:clamp(35px,10.4vw,61px)}section.block{padding:50px 0}.demo{gap:26px}.tabs button{padding:8px}pre{padding:17px;font-size:13px}.install code{font-size:14px;gap:10px}.cta{padding:9px 13px}.hint{font-size:11px}.card{padding:24px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+html{color-scheme:dark}
+.brand path:first-child{fill:#8055ed}
+.cta{box-shadow:0 4px 24px #7046ff30}
+.install code,.console{box-shadow:0 0 0 1px #423957,0 16px 44px #0003}
+em{background:linear-gradient(110deg,#d4c6ff,#ab88ff 65%,#9fbaff);background-clip:text;color:transparent}
+:focus-visible{outline:3px solid #72ebd0;outline-offset:4px}
+@media(forced-colors:active){em{color:CanvasText}}
+@media(max-width:380px){.cta{gap:5px;font-size:12px;padding:9px}.install code{font-size:12px;gap:7px;padding-left:10px}}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes rise{from{opacity:0;transform:translateY(12px)}}
+ @keyframes hoverShield{50%{transform:translateY(-9px)}}
+ @keyframes trace{to{stroke-dashoffset:-36}}
+ .grid>div>*,details[open] p{animation:rise .5s ease-out backwards}
+ .grid h1{animation-delay:.08s}.lead{animation-delay:.14s}.install,.hint{animation-delay:.2s}
+ .art>g:first-of-type{animation:hoverShield 4.8s ease-in-out infinite}
+ .art>path[stroke-dasharray]{animation:trace 3s linear infinite}
+ .card,.cta,.tabs button,.copy{transition:transform .22s,background-color .22s,border-color .22s}
+ @media(hover:hover){.card:hover,.cta:hover{transform:translateY(-4px);border-color:#846ac6}.card:hover{background:#1c182e}}
+}
 </style></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></g></symbol></svg>
-<header class="wrap"><a class="brand" href="#"><svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true"><path fill="#007960" d="M17 1L33 7V17Q33 29 17 37Q1 29 1 17V7Z"/><path stroke="white" stroke-width="4" fill="none" d="M8 14L16 24L26 10"/></svg>VulnFixer</a>
+<header class="wrap"><a class="brand" href="#"><svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true"><path fill="#b9a1ff" d="M17 1L33 7V17Q33 29 17 37Q1 29 1 17V7Z"/><path stroke="white" stroke-width="4" fill="none" d="M8 14L16 24L26 10"/></svg>VulnFixer</a>
 <nav><a href="#features">Features</a><a href="#commands">Commands</a><a href="#faq">FAQ</a></nav>
 <a class="cta" href="https://pypi.org/project/vulnfixer/">View on PyPI <span aria-hidden="true"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12L12 2M3 2H12V11"/></svg></span></a></header>
 <main><div class="hero"><div class="wrap grid"><div>
@@ -65,39 +84,39 @@ footer{padding:32px 0;gap:18px;flex-wrap:wrap;font-size:14px}
 <div class="hint">Python 3.10+ &nbsp;·&nbsp; Free to use &nbsp;·&nbsp; No API key</div></div>
 <svg class="art" viewBox="0 0 600 550" role="img" aria-label="Exploded diagram of a dependency stack with a verified shield">
 <defs>
-<pattern id="grid" width="64" height="34" patternUnits="userSpaceOnUse"><path d="M0 0L64 34M64 0L0 34" stroke="#548578" stroke-width=".6" opacity=".32"/></pattern>
+<pattern id="grid" width="64" height="34" patternUnits="userSpaceOnUse"><path d="M0 0L64 34M64 0L0 34" stroke="#b49bff" stroke-width=".6" opacity=".32"/></pattern>
 <radialGradient id="fade"><stop offset=".58" stop-color="white"/><stop offset="1"/></radialGradient>
 <mask id="mask"><rect width="600" height="550" fill="url(#fade)"/></mask>
-<linearGradient id="top" x2="1" y2="1"><stop stop-color="#f5fff9"/><stop offset="1" stop-color="#88ebc7"/></linearGradient>
-<linearGradient id="edge"><stop stop-color="#49bc9b"/><stop offset=".49" stop-color="#86e3c2"/><stop offset=".51" stop-color="#13a282"/><stop offset="1" stop-color="#067660"/></linearGradient>
-<linearGradient id="face" x2=".8" y2="1"><stop stop-color="#15b88c"/><stop offset="1" stop-color="#005547"/></linearGradient>
+<linearGradient id="top" x2="1" y2="1"><stop stop-color="#f2edff"/><stop offset="1" stop-color="#a38aff"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#9471fa"/><stop offset=".49" stop-color="#cebcff"/><stop offset=".51" stop-color="#7850dc"/><stop offset="1" stop-color="#492f96"/></linearGradient>
+<linearGradient id="face" x2=".8" y2="1"><stop stop-color="#996fff"/><stop offset="1" stop-color="#412192"/></linearGradient>
 <filter id="shadow" x="-50%" y="-50%" width="200%" height="220%"><feGaussianBlur stdDeviation="13"/></filter>
-<g id="layer" stroke="#114b42" stroke-width="1.6" stroke-linejoin="round">
+<g id="layer" stroke="#2e205b" stroke-width="1.6" stroke-linejoin="round">
 <path d="M110 0V27Q110 34 120 39L286 127Q300 134 314 127L480 39Q490 34 490 27V0" fill="var(--side)"/>
 <path d="M120 -9L286 -97Q300 -104 314 -97L480 -9Q500 1 480 11L314 99Q300 106 286 99L120 11Q100 1 120 -9Z" fill="var(--surface)"/>
 <path d="M136 1L300 -86L464 1L300 88Z" stroke="var(--trim)" stroke-dasharray="4 4" fill="none"/>
 <path d="M137 34l28 15m7 4l8 4" stroke="var(--trim)" stroke-width="5" stroke-linecap="round"/>
-<path d="M412 64l49 -26" stroke="#b5ffe0" stroke-width="4" stroke-linecap="round"/>
+<path d="M412 64l49 -26" stroke="#e3dbff" stroke-width="4" stroke-linecap="round"/>
 </g>
 </defs>
 <rect width="600" height="550" fill="url(#grid)" mask="url(#mask)"/>
-<path d="M92 398L300 508L508 398L300 289Z" fill="#215e50" opacity=".24" filter="url(#shadow)"/>
-<use href="#layer" y="355" style="--surface:#275451;--side:#102f30;--trim:#6de4b9"/>
-<use href="#layer" y="285" style="--surface:#f7fffc;--side:#c3d9d2;--trim:#47877b"/>
-<path d="M118 210V359M482 210V359M300 315V452" stroke="#146552" stroke-dasharray="4 5"/>
-<use href="#layer" y="210" style="--surface:url(#top);--side:url(#edge);--trim:#056959"/>
-<ellipse cx="303" cy="239" rx="76" ry="20" fill="#074836" opacity=".35" filter="url(#shadow)"/>
-<g stroke="#073e36" stroke-width="2" stroke-linejoin="round">
+<path d="M92 398L300 508L508 398L300 289Z" fill="#926aff" opacity=".24" filter="url(#shadow)"/>
+<use href="#layer" y="355" style="--surface:#4e4088;--side:#211944;--trim:#72ebd0"/>
+<use href="#layer" y="285" style="--surface:#f6f2ff;--side:#b3a3df;--trim:#665592"/>
+<path d="M118 210V359M482 210V359M300 315V452" stroke="#9780cd" stroke-dasharray="4 5"/>
+<use href="#layer" y="210" style="--surface:url(#top);--side:url(#edge);--trim:#483188"/>
+<ellipse cx="303" cy="239" rx="76" ry="20" fill="#2b1854" opacity=".35" filter="url(#shadow)"/>
+<g stroke="#281457" stroke-width="2" stroke-linejoin="round">
 <path d="M219 89L300 41L324 48L393 78V141Q393 209 310 256L289 249Z" fill="url(#edge)"/>
-<path d="M219 89L324 48L393 78L377 87L303 60L219 97Z" fill="#adffdc"/>
+<path d="M219 89L324 48L393 78L377 87L303 60L219 97Z" fill="#8fffe4"/>
 <path d="M210 98L303 56L377 86V146Q377 212 289 249Q210 215 210 152Z" fill="url(#face)"/>
-<path d="M220 105L303 68L366 94V146Q365 203 289 237Q220 205 220 152Z" fill="none" stroke="#78ebc5"/>
-<path d="M254 151L281 178L336 110" stroke="#083c34" stroke-width="21" fill="none"/>
-<path d="M252 147L279 174L334 106" stroke="#f3fff7" stroke-width="17" fill="none"/>
+<path d="M220 105L303 68L366 94V146Q365 203 289 237Q220 205 220 152Z" fill="none" stroke="#50ddbc"/>
+<path d="M254 151L281 178L336 110" stroke="#18213a" stroke-width="21" fill="none"/>
+<path d="M252 147L279 174L334 106" stroke="#f8fffc" stroke-width="17" fill="none"/>
 </g>
-<g fill="none" stroke="#236b5b" stroke-width="1.4"><path d="M164 202L93 165H43M446 283L509 242H590M233 435L160 477H73"/></g>
-<g fill="#007960"><circle cx="164" cy="202" r="5"/><circle cx="446" cy="283" r="5"/><circle cx="233" cy="435" r="5"/></g>
-<g fill="#145648" font-family="monospace" font-size="13" font-weight="bold" letter-spacing="1"><text x="43" y="155">01 / SCAN</text><text x="510" y="232">02 / TEST</text><text x="73" y="466">03 / APPLY</text></g>
+<g fill="none" stroke="#9883d0" stroke-width="1.4"><path d="M164 202L93 165H43M446 283L509 242H590M233 435L160 477H73"/></g>
+<g fill="#b9a1ff"><circle cx="164" cy="202" r="5"/><circle cx="446" cy="283" r="5"/><circle cx="233" cy="435" r="5"/></g>
+<g fill="#d2c7ff" font-family="monospace" font-size="13" font-weight="bold" letter-spacing="1"><text x="43" y="155">01 / SCAN</text><text x="510" y="232">02 / TEST</text><text x="73" y="466">03 / APPLY</text></g>
 </svg></div></div>
 <section class="wrap block" id="features"><div class="label">Workflow</div><h2>From advisory to tested upgrade</h2>
 <div class="cards">
